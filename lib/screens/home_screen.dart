@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../models/habit.dart';
 import '../models/user_progress.dart';
+import '../services/quote_service.dart';
 import '../services/xp_engine.dart';
 import '../theme/app_colors.dart';
 
-/// Home tab with account quests and live XP progress.
+// Home tab with account quests and live XP progress.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -13,6 +14,7 @@ class HomeScreen extends StatelessWidget {
     required this.habits,
     required this.completed,
     required this.xpEngine,
+    required this.quoteService,
     required this.onCompletionChanged,
     required this.onHabitTap,
   });
@@ -21,6 +23,7 @@ class HomeScreen extends StatelessWidget {
   final List<Habit> habits;
   final List<bool> completed;
   final XpEngine xpEngine;
+  final QuoteService quoteService;
 
   final void Function(int index, bool isComplete) onCompletionChanged;
   final ValueChanged<Habit> onHabitTap;
@@ -73,7 +76,7 @@ class HomeScreen extends StatelessWidget {
           _buildProgressCard(context),
 
           const SizedBox(height: 16),
-          _buildQuoteCard(context),
+          MotivationalQuoteCard(quoteService: quoteService),
           const SizedBox(height: 24),
           Text("Today's Quests", style: textTheme.titleLarge),
           const SizedBox(height: 12),
@@ -126,41 +129,6 @@ class HomeScreen extends StatelessWidget {
                 minHeight: 9,
                 color: AppColors.pink,
                 backgroundColor: colors.primaryContainer,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuoteCard(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.format_quote_rounded, color: AppColors.pink),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Small steps every day lead to big changes.',
-                    style: textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'A reminder from HabitQuest',
-                    style: textTheme.labelMedium,
-                  ),
-                ],
               ),
             ),
           ],
@@ -259,6 +227,81 @@ class HomeScreen extends StatelessWidget {
               'Add a habit to start building your journey.',
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Loads once per card lifetime and ignores completion after the card is gone.
+class MotivationalQuoteCard extends StatefulWidget {
+  const MotivationalQuoteCard({super.key, required this.quoteService});
+
+  final QuoteService quoteService;
+
+  @override
+  State<MotivationalQuoteCard> createState() => _MotivationalQuoteCardState();
+}
+
+class _MotivationalQuoteCardState extends State<MotivationalQuoteCard> {
+  QuoteResult? _result;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuote();
+  }
+
+  Future<void> _loadQuote() async {
+    // The service caches this future so tab changes and rebuilds do not refetch.
+    final result = await widget.quoteService.fetchRandomQuote();
+    if (!mounted) return;
+    setState(() {
+      _result = result;
+      _isLoading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final result = _result;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.format_quote_rounded, color: AppColors.pink),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _isLoading
+                  ? Semantics(
+                      label: 'Loading motivational quote',
+                      child: const LinearProgressIndicator(),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          result!.quote.text,
+                          style: textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          result.isFallback
+                              ? 'Offline content - ${result.quote.author}'
+                              : result.quote.author,
+                          style: textTheme.labelMedium,
+                        ),
+                      ],
+                    ),
             ),
           ],
         ),

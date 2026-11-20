@@ -5,26 +5,26 @@ import 'package:http/http.dart' as http;
 import '../models/quote.dart';
 import 'fallback_quotes.dart';
 
-/// Fetches a motivational quote from DummyJSON.
-///
-/// This should never throw. If anything goes wrong we hand back a local
-/// quote instead, so the home screen doesn't break without internet.
+// Fetches a motivational quote from DummyJSON.
+// This should never throw. If anything goes wrong we hand back a local  quote instead, so the home screen doesn't work without internet.
 class QuoteService {
-  QuoteService({http.Client? client}) : _client = client ?? http.Client();
+  static final Uri _randomQuoteUrl = Uri.parse(
+    'https://dummyjson.com/quotes/random',
+  );
 
-  static final Uri _randomQuoteUrl =
-      Uri.parse('https://dummyjson.com/quotes/random');
+  Future<QuoteResult>? _cachedQuote;
 
-  final http.Client _client;
+  /// Reuses the first request for this app session, including its fallback.
+  Future<QuoteResult> fetchRandomQuote() => _cachedQuote ??= _loadRandomQuote();
 
-  Future<Quote> fetchRandomQuote() async {
+  Future<QuoteResult> _loadRandomQuote() async {
     try {
-      final response = await _client
+      final response = await http
           .get(_randomQuoteUrl)
           .timeout(const Duration(seconds: 5));
 
       if (response.statusCode != 200) {
-        return randomFallbackQuote();
+        return QuoteResult(randomFallbackQuote(), isFallback: true);
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -32,14 +32,20 @@ class QuoteService {
 
       // an empty quote would just look like a broken banner
       if (quote.text.isEmpty) {
-        return randomFallbackQuote();
+        return QuoteResult(randomFallbackQuote(), isFallback: true);
       }
-      return quote;
+      return QuoteResult(quote, isFallback: false);
     } catch (_) {
       // timeout, no connection, bad json - all handled the same way
-      return randomFallbackQuote();
+      return QuoteResult(randomFallbackQuote(), isFallback: true);
     }
   }
+}
 
-  void dispose() => _client.close();
+/// Identifies whether the quote came from the API or local offline content.
+class QuoteResult {
+  const QuoteResult(this.quote, {required this.isFallback});
+
+  final Quote quote;
+  final bool isFallback;
 }
