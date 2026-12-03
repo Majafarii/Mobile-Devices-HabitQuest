@@ -5,6 +5,7 @@ import '../models/user_account.dart';
 import '../models/user_progress.dart';
 import '../services/achievement_engine.dart';
 import '../services/progress_tracker.dart';
+import '../services/quote_service.dart';
 import '../services/xp_engine.dart';
 import '../widgets/add_habit_dialog.dart';
 import 'achievements_screen.dart';
@@ -13,7 +14,7 @@ import 'profile_screen.dart';
 import 'progress_screen.dart';
 import 'quest_detail_screen.dart';
 
-/// Main navigation for the signed-in account and its persisted progress.
+//Main navigation for the signed-in account and its persisted progress.
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
@@ -39,6 +40,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
   final XpEngine _xpEngine = XpEngine();
+  final QuoteService _quoteService = QuoteService();
 
   UserProgress get _progress => widget.progress;
   List<Habit> get _habits => _progress.habits;
@@ -120,6 +122,7 @@ class _AppShellState extends State<AppShell> {
           habits: _habits,
           completed: _completed,
           xpEngine: _xpEngine,
+          quoteService: _quoteService,
           onCompletionChanged: _onHomeCompletionChanged,
           onHabitTap: _openHabitDetails,
         );
