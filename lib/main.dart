@@ -12,8 +12,8 @@ void main() {
   runApp(const HabitQuestApp());
 }
 
-/// Application entry point responsible for authentication,
-/// account-specific progress, and global application settings.
+/// Main widget that manages the signed-in user,
+/// their saved progress and application settings.
 class HabitQuestApp extends StatefulWidget {
   const HabitQuestApp({super.key});
 
@@ -27,20 +27,22 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
   UserAccount? _account;
   UserProgress? _progress;
 
+  // Tracks whether the app is loading or has a loading error.
   bool _isLoading = true;
   String? _loadingError;
 
-  // Allows storage errors to be displayed from the root widget.
+  // Allows us to display SnackBars from the main app widget.
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
     super.initState();
+
+    // Load the saved user data when the app first starts.
     _initialize();
   }
 
-  /// Initializes the application services and restores the
-  /// remembered account and its saved progress.
+  /// Sets up the services and loads the previously signed-in user.
   Future<void> _initialize() async {
     setState(() {
       _isLoading = true;
@@ -52,13 +54,15 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
       final dataService = await UserDataService.create();
       final account = authService.restoreSession();
 
-      // Only restore progress when an active account exists.
+      // Only load saved progress if there is a signed-in account.
       final progress = account == null
           ? null
           : await dataService.load(account.username);
 
+      // Make sure the widget still exists after waiting for the data.
       if (!mounted) return;
 
+      // Update the state once the saved data has been loaded.
       setState(() {
         _authService = authService;
         _dataService = dataService;
@@ -71,6 +75,7 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
 
       if (!mounted) return;
 
+      // Stop loading and show an error if the data could not be loaded.
       setState(() {
         _isLoading = false;
         _loadingError = 'Unable to load your saved data. Please try again.';
@@ -78,14 +83,14 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
     }
   }
 
-  /// Loads the signed-in account's progress before opening
-  /// the main application.
+  /// Loads the user's saved progress after they sign in.
   Future<void> _handleSignedIn(UserAccount account) async {
     try {
       final progress = await _dataService!.load(account.username);
 
       if (!mounted) return;
 
+      // Rebuild the UI with the signed-in user's own data.
       setState(() {
         _account = account;
         _progress = progress;
@@ -97,17 +102,19 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
 
       _showError('Unable to load your account progress. Please try again.');
 
+      // Pass the error back to the sign-in screen.
       rethrow;
     }
   }
 
-  /// Clears the active session and returns to the login screen.
+  /// Signs the user out and returns them to the login screen.
   Future<void> _handleSignOut() async {
     try {
       await _authService!.signOut();
 
       if (!mounted) return;
 
+      // Clear the current account from state, not from local storage.
       setState(() {
         _account = null;
         _progress = null;
@@ -121,19 +128,22 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
     }
   }
 
-  /// Persists the active account's progress whenever quests,
-  /// XP, or application preferences change.
+  /// Saves the current user's progress when their habits,
+  /// XP or settings change.
   Future<void> _saveProgress() async {
     final account = _account;
     final progress = _progress;
 
+    // There is nothing to save if no account is signed in.
     if (account == null || progress == null) return;
 
     try {
+      // Wait for UserDataService to finish saving the data.
       await _dataService!.save(account.username, progress);
     } catch (error) {
       debugPrint('Failed to save account progress: $error');
 
+      // Only show the error if the same user is still signed in.
       if (!mounted || _account?.username != account.username) {
         return;
       }
@@ -142,8 +152,7 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
     }
   }
 
-  /// Displays a user-friendly error without exposing
-  /// internal exception details.
+  /// Shows an error message to the user using a SnackBar.
   void _showError(String message) {
     _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
   }
@@ -151,6 +160,8 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
   @override
   Widget build(BuildContext context) {
     final progress = _progress;
+
+    // Use default settings if no user is signed in.
     final isDarkMode = progress?.isDarkMode ?? false;
     final textScaleFactor = progress?.textScaleFactor ?? 1.0;
 
@@ -161,8 +172,7 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
       darkTheme: AppTheme.dark,
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
 
-      // Apply the account's saved accessibility preference
-      // throughout the entire application.
+      // Apply the user's saved text size to every screen.
       builder: (context, child) {
         final mediaQuery = MediaQuery.of(context);
 
@@ -178,15 +188,15 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
     );
   }
 
-  /// Selects the appropriate screen based on initialization
-  /// status and whether an account is currently active.
+  /// Decides which screen to display based on the current app state.
   Widget _buildHome() {
+    // Display a loading indicator while waiting for saved data.
     if (_isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // Provide a retry option instead of leaving the user
-    // stuck on a loading screen after a storage failure.
+    // Show an error and a retry button if loading fails.
+    // This prevents the app from staying on the loading screen.
     if (_loadingError != null) {
       return Scaffold(
         body: Center(
@@ -213,6 +223,7 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
     final account = _account;
     final progress = _progress;
 
+    // Show the login screen if no account is active.
     if (account == null || progress == null) {
       return AuthScreen(
         authService: _authService!,
@@ -221,22 +232,21 @@ class _HabitQuestAppState extends State<HabitQuestApp> {
     }
 
     return AppShell(
-      // A unique key prevents widget state from carrying
-      // over when switching between user accounts.
+      // Use a different widget key for each account so that
+      // widget state is not reused when switching users.
       key: ValueKey(account.username),
       account: account,
       progress: progress,
       onProgressChanged: _saveProgress,
       onSignOut: _handleSignOut,
 
-      // Update the interface immediately and persist
-      // the account's theme preference.
+      // Update the theme using setState and save the new setting.
       onDarkModeChanged: (isDarkMode) {
         setState(() => progress.isDarkMode = isDarkMode);
         _saveProgress();
       },
 
-      // Preserve accessibility settings across restarts.
+      // Update and save the user's preferred text size.
       onTextScaleFactorChanged: (textScaleFactor) {
         setState(() => progress.textScaleFactor = textScaleFactor);
         _saveProgress();
