@@ -8,12 +8,12 @@ class UserCompletion {
     required this.completedAt,
     required this.xpEarned,
   });
-
   final String id;
   final String habitName;
   final DateTime completedAt;
   final int xpEarned;
 
+  /// Serializes the completion record, including its ISO 8601 timestamp.
   Map<String, dynamic> toJson() => {
     'id': id,
     'habitName': habitName,
@@ -21,6 +21,7 @@ class UserCompletion {
     'xpEarned': xpEarned,
   };
 
+  /// Restores a completion record with defaults for missing optional values.
   factory UserCompletion.fromJson(Map<String, dynamic> json) => UserCompletion(
     id: json['id'] as String,
     habitName: json['habitName'] as String? ?? 'Quest',
@@ -50,7 +51,6 @@ class UserProgress {
 
   /// Fallback reward for legacy or invalid habits without an XP reward.
   static const xpPerCompletion = 25;
-
   final List<Habit> habits;
   final List<bool> completedToday;
   int totalXp;
@@ -63,11 +63,11 @@ class UserProgress {
 
   /// Last day (local date) the account was used; drives daily/weekly resets.
   DateTime lastActiveDate;
-
   bool isDarkMode;
   double textScaleFactor;
   bool notificationsEnabled;
 
+  /// Derives the level from total XP rather than storing a separate level value.
   int get level {
     var currentLevel = 1;
     while (totalXp >= xpRequiredForLevel(currentLevel + 1)) {
@@ -76,21 +76,27 @@ class UserProgress {
     return currentLevel;
   }
 
+  /// Returns the cumulative XP threshold; higher levels require more XP.
   static int xpRequiredForLevel(int level) {
     if (level < 1) throw ArgumentError.value(level, 'level');
     return 50 * level * (level - 1);
   }
 
+  /// XP earned since reaching the current level.
   int get xpIntoLevel => totalXp - xpRequiredForLevel(level);
+
+  /// Difference between the current and next cumulative XP thresholds.
   int get xpNeededForNextLevel =>
       xpRequiredForLevel(level + 1) - xpRequiredForLevel(level);
+
+  /// Fraction of the current level completed, used by progress indicators.
   double get levelProgress => xpIntoLevel / xpNeededForNextLevel;
 
+  /// Finds the highest current streak among all quests.
   int get currentStreak => habits.fold(
     0,
     (best, habit) => habit.streak > best ? habit.streak : best,
   );
-
   int get completedTodayCount =>
       completedToday.where((isComplete) => isComplete).length;
 
@@ -142,6 +148,7 @@ class UserProgress {
   }
 
   /// Marks quest [index] complete or incomplete today and updates its score.
+  /// Updates streaks, XP and completion history while avoiding duplicate awards.
   void setCompletion(
     int index,
     bool isComplete,
@@ -153,26 +160,26 @@ class UserProgress {
       return;
     }
     if (completedToday[index] == isComplete) return;
-
+    // Convert Dart’s Monday-first weekday (1–7) to a zero-based list index.
     final weekday = now.weekday - 1;
     final habit = habits[index];
     final id = completionId ?? _completionId(habit, index, now);
     final reward = xpEarned ?? _rewardFor(habit);
+    // Copy completion flags before updating the habit.
     final weekly = List<bool>.of(habit.weeklyCompletions);
     weekly[weekday] = isComplete;
-
+    // An existing completion ID prevents awarding XP for the same record twice.
     if (isComplete && completionHistory.any((record) => record.id == id)) {
       completedToday[index] = true;
       habits[index] = habit.copyWith(weeklyCompletions: weekly);
       return;
     }
-
     completedToday[index] = isComplete;
     habits[index] = habit.copyWith(
       streak: (habit.streak + (isComplete ? 1 : -1)).clamp(0, 1 << 30),
       weeklyCompletions: weekly,
     );
-
+    // Update aggregate statistics and retain the reward in completion history.
     if (isComplete) {
       totalCompletions++;
       totalXp += reward;
@@ -195,6 +202,7 @@ class UserProgress {
       final removed = recordIndex < 0
           ? null
           : completionHistory.removeAt(recordIndex);
+      // Reverse the original recorded reward even if the habit reward changed.
       final reversedReward = removed?.xpEarned ?? reward;
       totalCompletions = (totalCompletions - 1).clamp(0, 1 << 30);
       totalXp = (totalXp - reversedReward).clamp(0, 1 << 30);
@@ -204,11 +212,13 @@ class UserProgress {
     }
   }
 
+  /// Adds a quest and its completion flag at matching list indexes.
   void addHabit(Habit habit) {
     habits.add(habit);
     completedToday.add(false);
   }
 
+  /// Removes a quest and its corresponding completion flag together.
   void removeHabitAt(int index) {
     if (index < 0 || index >= habits.length) return;
     habits.removeAt(index);
@@ -216,15 +226,16 @@ class UserProgress {
   }
 
   /// Resets today's checkboxes on a new day and weekly stats on a new week.
+  /// Total XP and completion history are retained across these resets.
   bool rollOver(DateTime now) {
     final today = _dateOnly(now);
     if (!today.isAfter(lastActiveDate)) return false;
-
+    // Compare dates and week boundaries to determine which resets are needed.
     final daysAway = today.difference(lastActiveDate).inDays;
     final isNewWeek = !_startOfWeek(today)
         .isAtSameMomentAs(_startOfWeek(lastActiveDate));
-
     for (var i = 0; i < habits.length; i++) {
+      // Break a streak after a missed day; otherwise retain the existing streak.
       final missed = daysAway > 1 || !completedToday[i];
       habits[i] = habits[i].copyWith(
         streak: missed ? 0 : habits[i].streak,
@@ -237,6 +248,7 @@ class UserProgress {
     return true;
   }
 
+  /// Serializes all account progress for persistence through UserDataService.
   Map<String, dynamic> toJson() => {
     'habits': [for (final habit in habits) habit.toJson()],
     'completedToday': completedToday,
@@ -253,6 +265,7 @@ class UserProgress {
     'notificationsEnabled': notificationsEnabled,
   };
 
+  /// Restores account progress and supplies defaults for missing fields.
   factory UserProgress.fromJson(Map<String, dynamic> json) {
     final habits = [
       for (final habit in json['habits'] as List<dynamic>? ?? const [])
@@ -261,6 +274,7 @@ class UserProgress {
     final completed = (json['completedToday'] as List<dynamic>? ?? const [])
         .map((value) => value == true)
         .toList();
+    // Normalize completion flags so every restored habit has one matching flag.
     while (completed.length < habits.length) {
       completed.add(false);
     }
@@ -275,7 +289,6 @@ class UserProgress {
           in json['completionHistory'] as List<dynamic>? ?? const [])
         UserCompletion.fromJson(Map<String, dynamic>.from(record as Map)),
     ];
-
     return UserProgress(
       habits: habits,
       completedToday: completed,
@@ -293,18 +306,20 @@ class UserProgress {
       notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
     );
   }
-
   static int _rewardFor(Habit habit) =>
       habit.xpReward > 0 ? habit.xpReward : xpPerCompletion;
 
+  /// Identifies a completion by habit and calendar date.
   static String _completionId(Habit habit, int index, DateTime now) {
     final habitId = habit.id ?? 'habit-$index';
     return '$habitId-${now.year}-${now.month}-${now.day}';
   }
 
+  /// Removes time-of-day information for calendar-date comparisons.
   static DateTime _dateOnly(DateTime date) =>
       DateTime(date.year, date.month, date.day);
 
+  /// Finds the Monday of the given calendar week.
   static DateTime _startOfWeek(DateTime date) =>
       DateTime(date.year, date.month, date.day - (date.weekday - 1));
 }
