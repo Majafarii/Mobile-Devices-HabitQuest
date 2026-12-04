@@ -19,6 +19,7 @@ class StreakTracker {
       DateTime? previousDay;
 
       for (final day in sortedDays) {
+        // Consecutive days increase the streak.
         if (previousDay != null && _nextDay(previousDay) == day) {
           streak++;
         } else {
@@ -36,7 +37,7 @@ class StreakTracker {
     return longest;
   }
 
-  // Finds the best active streak across all habits.
+  // Finds the longest streak that is still active.
   int currentStreak(DateTime today) {
     final todayDate = _dateOnly(today);
     final yesterday = _previousDay(todayDate);
@@ -45,6 +46,7 @@ class StreakTracker {
     for (final completedDays in _daysByHabit().values) {
       DateTime? day;
 
+      // A streak is active if completed today or yesterday.
       if (completedDays.contains(todayDate)) {
         day = todayDate;
       } else if (completedDays.contains(yesterday)) {
@@ -78,6 +80,7 @@ class StreakTracker {
     final todayDate = _dateOnly(today);
     final weekStarts = <DateTime>{};
 
+    // Finds the weeks that contain saved completions.
     for (final record in records) {
       final day = _dateOnly(record.completedAt);
 
@@ -89,7 +92,7 @@ class StreakTracker {
     for (final monday in weekStarts) {
       final sunday = DateTime(monday.year, monday.month, monday.day + 6);
 
-      // Only count weeks that have fully finished.
+      // Only checks weeks that have already finished.
       if (sunday.isAfter(todayDate)) continue;
 
       final allHabitsCompleted = habitIds.every((habitId) {
@@ -97,6 +100,7 @@ class StreakTracker {
 
         if (completedDays == null) return false;
 
+        // Every day must have a completion for this habit.
         for (var offset = 0; offset < 7; offset++) {
           final day = DateTime(monday.year, monday.month, monday.day + offset);
 
@@ -121,16 +125,18 @@ class StreakTracker {
     final result = <String, Set<DateTime>>{};
 
     for (final record in records) {
-      // Remove the date suffix to find the original habit ID.
+      // Removes the date suffix to find the habit ID.
       final habitId = record.id.replaceFirst(_dateSuffix, '');
       final day = _dateOnly(record.completedAt);
 
+      // Using a set prevents duplicate dates.
       result.putIfAbsent(habitId, () => <DateTime>{}).add(day);
     }
 
     return result;
   }
 
+  // Removes the time so only the date is compared.
   static DateTime _dateOnly(DateTime date) {
     final local = date.toLocal();
     return DateTime(local.year, local.month, local.day);

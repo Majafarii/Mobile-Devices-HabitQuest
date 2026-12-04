@@ -7,6 +7,7 @@ enum AchievementType {
   perfectWeek,
 }
 
+// Stores the progress used to check achievement badges.
 class AchievementProgress {
   const AchievementProgress({
     required this.totalCompletions,
@@ -21,17 +22,17 @@ class AchievementProgress {
   final int longestStreak;
   final bool hasPerfectWeek;
 
-  // Badges that were already earned and saved.
+  // Keeps track of badges the user already earned.
   final Set<AchievementType> previouslyUnlocked;
 }
 
 class AchievementEngine {
-  // Checks whether a badge has been earned.
+  // Checks if the user has earned a specific badge.
   static bool isUnlocked(
     AchievementType achievement,
     AchievementProgress progress,
   ) {
-    // Earned badges stay unlocked.
+    // Once earned, a badge stays unlocked.
     if (progress.previouslyUnlocked.contains(achievement)) {
       return true;
     }
@@ -57,7 +58,7 @@ class AchievementEngine {
     }
   }
 
-  // Gets every badge the user has unlocked.
+  // Returns all the badges the user has unlocked.
   static Set<AchievementType> unlockedAchievements(
     AchievementProgress progress,
   ) {
@@ -66,7 +67,7 @@ class AchievementEngine {
         .toSet();
   }
 
-  // Finds badges earned since the last check.
+  // Finds badges earned since the previous check.
   static Set<AchievementType> newlyUnlocked({
     required Set<AchievementType> previouslyUnlocked,
     required AchievementProgress currentProgress,

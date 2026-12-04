@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/progress_tracker.dart';
 
+// Displays XP and completed quest charts.
 class ProgressCharts extends StatelessWidget {
   const ProgressCharts({super.key, required this.days});
 
@@ -28,6 +29,7 @@ class ProgressCharts extends StatelessWidget {
     );
   }
 
+  // Builds a bar chart using the selected daily values.
   Widget _buildChart(
     BuildContext context, {
     required String title,
@@ -39,6 +41,7 @@ class ProgressCharts extends StatelessWidget {
 
     final values = days.map(valueForDay).toList();
 
+    // Finds the highest value to scale the bars.
     final maximum = values.fold<int>(
       0,
       (max, value) => value > max ? value : max,
@@ -75,6 +78,7 @@ class ProgressCharts extends StatelessWidget {
                             Expanded(
                               child: LayoutBuilder(
                                 builder: (context, constraints) {
+                                  // A taller bar means a higher value.
                                   final height = maximum == 0
                                       ? 0.0
                                       : values[i] /
@@ -113,6 +117,7 @@ class ProgressCharts extends StatelessWidget {
     );
   }
 
+  // Converts a date into a short weekday label.
   String _dayLabel(DateTime date) {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

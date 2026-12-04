@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../services/achievement_engine.dart';
 import '../theme/app_colors.dart';
 
-/// Displays achievements based on the user's actual progress.
+// Shows achievement badges based on the user's progress.
 class AchievementsScreen extends StatelessWidget {
   const AchievementsScreen({super.key, required this.progress});
 
   final AchievementProgress progress;
 
+  // Stores the information displayed for each badge.
   static const _achievements = [
     _Achievement(
       type: AchievementType.firstQuest,
@@ -59,7 +60,7 @@ class AchievementsScreen extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
 
-    // Calculate unlocked badges using the Achievement Engine.
+    // Checks which badges the user has unlocked.
     final unlocked = AchievementEngine.unlockedAchievements(progress);
 
     return SafeArea(
@@ -76,11 +77,12 @@ class AchievementsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Summary now uses calculated achievement progress.
+          // Shows how many badges have been earned.
           _buildSummaryCard(context, unlocked.length),
 
           const SizedBox(height: 16),
 
+          // Displays all six achievement badges.
           GridView.count(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
@@ -102,6 +104,7 @@ class AchievementsScreen extends StatelessWidget {
     );
   }
 
+  // Displays the total number of unlocked badges.
   Widget _buildSummaryCard(BuildContext context, int unlockedCount) {
     final textTheme = Theme.of(context).textTheme;
 
@@ -125,6 +128,7 @@ class AchievementsScreen extends StatelessWidget {
     );
   }
 
+  // Builds each badge with its locked or unlocked status.
   Widget _buildAchievementCard(
     BuildContext context,
     _Achievement achievement,
@@ -202,7 +206,7 @@ class AchievementsScreen extends StatelessWidget {
     );
   }
 
-  // Shows more information when the user taps a badge.
+  // Opens a popup when the user selects a badge.
   void _showAchievementDialog(
     BuildContext context,
     _Achievement achievement,
@@ -244,7 +248,7 @@ class AchievementsScreen extends StatelessWidget {
   }
 }
 
-// Stores the visual information for each achievement.
+// Holds the display information for one badge.
 class _Achievement {
   const _Achievement({
     required this.type,

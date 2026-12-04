@@ -1,3 +1,4 @@
+// Stores information about a completed quest.
 class CompletionRecord {
   const CompletionRecord({
     required this.id,
@@ -12,6 +13,7 @@ class CompletionRecord {
   final int xpEarned;
 }
 
+// Stores the XP and quest count for one day.
 class DailyProgress {
   const DailyProgress({
     required this.date,
@@ -29,11 +31,12 @@ class ProgressTracker {
 
   final List<CompletionRecord> records;
 
+  // Calculates the total XP from saved completions.
   int get totalXp => records.fold(0, (sum, record) => sum + record.xpEarned);
 
   int get totalCompletions => records.length;
 
-  // Returns the most recent completed quests.
+  // Returns the five most recent completed quests.
   List<CompletionRecord> get recentCompletions {
     final sorted = List<CompletionRecord>.from(records);
 
@@ -42,7 +45,7 @@ class ProgressTracker {
     return sorted.take(5).toList();
   }
 
-  // Creates seven days of chart data ending today.
+  // Prepares the last seven days of data for the charts.
   List<DailyProgress> lastSevenDays(DateTime today) {
     final currentDate = DateTime(today.year, today.month, today.day);
 
@@ -56,6 +59,7 @@ class ProgressTracker {
       var dailyXp = 0;
       var dailyCompletions = 0;
 
+      // Adds XP and completions that happened on this day.
       for (final record in records) {
         if (_sameDay(record.completedAt, day)) {
           dailyXp += record.xpEarned;
@@ -71,6 +75,7 @@ class ProgressTracker {
     });
   }
 
+  // Checks whether two dates are on the same day.
   bool _sameDay(DateTime first, DateTime second) {
     return first.year == second.year &&
         first.month == second.month &&
