@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../models/user_progress.dart';
 import '../services/progress_tracker.dart';
+import '../services/streak_tracker.dart';
 import '../services/xp_engine.dart';
 import '../theme/app_colors.dart';
 import '../widgets/progress_charts.dart';
 
-/// Progress dashboard combining persisted account stats and XP history.
+// Shows saved XP, completed quests, and streak progress.
 class ProgressScreen extends StatelessWidget {
   const ProgressScreen({
     super.key,
@@ -23,13 +24,23 @@ class ProgressScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
+
     final tracker = ProgressTracker(records);
+    final streakTracker = StreakTracker(records);
+
+    // Uses saved completions to build the last seven days.
     final days = tracker.lastSevenDays(DateTime.now());
+
     final weeklyXp = days.fold<int>(0, (sum, day) => sum + day.xp);
+
     final weeklyCompletions = days.fold<int>(
       0,
       (sum, day) => sum + day.completions,
     );
+
+    // Counts consecutive days, not the number of quests.
+    final currentStreak = streakTracker.currentStreak(DateTime.now());
+    final longestStreak = streakTracker.longestStreak;
 
     return SafeArea(
       child: ListView(
@@ -85,7 +96,7 @@ class ProgressScreen extends StatelessWidget {
                 child: _buildStatCard(
                   context,
                   title: 'Current Streak',
-                  value: _days(progress.currentStreak),
+                  value: _days(currentStreak),
                   icon: Icons.local_fire_department_rounded,
                 ),
               ),
@@ -94,7 +105,7 @@ class ProgressScreen extends StatelessWidget {
                 child: _buildStatCard(
                   context,
                   title: 'Longest Streak',
-                  value: _days(progress.longestStreak),
+                  value: _days(longestStreak),
                   icon: Icons.emoji_events_outlined,
                 ),
               ),
@@ -187,6 +198,7 @@ class ProgressScreen extends StatelessWidget {
     required IconData icon,
   }) {
     final textTheme = Theme.of(context).textTheme;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -210,11 +222,14 @@ class ProgressScreen extends StatelessWidget {
   ) {
     final textTheme = Theme.of(context).textTheme;
     final date = completion.completedAt;
+
     final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
     final minute = date.minute.toString().padLeft(2, '0');
     final period = date.hour >= 12 ? 'PM' : 'AM';
+
     final formattedDate =
-        '${date.month}/${date.day}/${date.year} $hour:$minute $period';
+        '${date.month}/${date.day}/${date.year} '
+        '$hour:$minute $period';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -236,6 +251,7 @@ class ProgressScreen extends StatelessWidget {
   Widget _buildEmptyState(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(24),
