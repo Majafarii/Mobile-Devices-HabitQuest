@@ -1,5 +1,6 @@
-/// A single habit (quest) tracked by a user.
+/// Stores all the information related to a user's habit.
 class Habit {
+  // Constructor with default values for optional fields.
   const Habit({
     required this.name,
     this.id,
@@ -25,13 +26,19 @@ class Habit {
   final String category;
   final String description;
   final String frequency;
+
+  // A reminder is optional, so this field can be null.
   final String? reminderTime;
+
   final int streak;
   final int xpReward;
 
-  /// Completion flags for the current week, Monday first.
+  // Tracks which days the habit was completed.
+  // Index 0 represents Monday and index 6 represents Sunday.
   final List<bool> weeklyCompletions;
 
+  // Creates a new Habit object with updated values.
+  // If a value is not provided, the original value is kept.
   Habit copyWith({
     String? id,
     String? name,
@@ -58,6 +65,8 @@ class Habit {
 
   Map<String, dynamic> toMap() => toJson();
 
+  // Converts the Habit object into a map of key-value pairs
+  // so the data can be saved as JSON in local storage.
   Map<String, dynamic> toJson() => {
     'id': id ?? name,
     'name': name,
@@ -72,10 +81,15 @@ class Habit {
 
   factory Habit.fromMap(Map<String, dynamic> map) => Habit.fromJson(map);
 
+  // Factory constructor used to create a Habit object
+  // from previously saved data.
   factory Habit.fromJson(Map<String, dynamic> json) {
+    // Converts the saved weekly completion values into a boolean list.
     final weekly = (json['weeklyCompletions'] as List<dynamic>? ?? const [])
         .map((value) => value == true)
         .toList();
+
+    // Use default values when certain fields are missing.
     return Habit(
       id: json['id'] as String?,
       name: json['name'] as String? ?? 'Untitled quest',
@@ -85,6 +99,9 @@ class Habit {
       reminderTime: json['reminderTime'] as String?,
       streak: (json['streak'] as num?)?.toInt() ?? 0,
       xpReward: (json['xpReward'] as num?)?.toInt() ?? 50,
+
+      // If the saved list does not have seven days,
+      // start with a new list with all days incomplete.
       weeklyCompletions: weekly.length == 7
           ? weekly
           : List<bool>.filled(7, false),
