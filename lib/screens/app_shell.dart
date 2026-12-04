@@ -6,6 +6,7 @@ import '../models/user_progress.dart';
 import '../services/achievement_engine.dart';
 import '../services/progress_tracker.dart';
 import '../services/quote_service.dart';
+import '../services/streak_tracker.dart';
 import '../services/xp_engine.dart';
 import '../widgets/add_habit_dialog.dart';
 import 'achievements_screen.dart';
@@ -14,7 +15,7 @@ import 'profile_screen.dart';
 import 'progress_screen.dart';
 import 'quest_detail_screen.dart';
 
-//Main navigation for the signed-in account and its persisted progress.
+// Main navigation for the signed-in user.
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
@@ -39,6 +40,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+
   final XpEngine _xpEngine = XpEngine();
   final QuoteService _quoteService = QuoteService();
 
@@ -46,6 +48,7 @@ class _AppShellState extends State<AppShell> {
   List<Habit> get _habits => _progress.habits;
   List<bool> get _completed => _progress.completedToday;
 
+  // Reads the user's saved quest completion history.
   List<CompletionRecord> get _completionRecords => [
     for (final record in _progress.completionHistory)
       CompletionRecord(
@@ -69,21 +72,76 @@ class _AppShellState extends State<AppShell> {
 
     var idsChanged = false;
     final usedIds = <String>{};
+
+    // Gives each habit a unique ID if needed.
     for (var index = 0; index < _habits.length; index++) {
       final habit = _habits[index];
       final id = habit.id;
+
       if (id == null || id.isEmpty || !usedIds.add(id)) {
         final generatedId = _newHabitId(index);
+
         _habits[index] = habit.copyWith(id: generatedId);
         usedIds.add(generatedId);
         idsChanged = true;
       }
     }
 
+    // Restores XP from the user's saved completions.
     for (final completion in _progress.completionHistory) {
       _xpEngine.awardQuest(completion.id, xp: completion.xpEarned);
     }
-    if (idsChanged) widget.onProgressChanged();
+
+    // Restores existing badges and saves any newly earned ones.
+    final badgesChanged = _rememberUnlockedAchievements();
+
+    if (idsChanged || badgesChanged) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onProgressChanged();
+        }
+      });
+    }
+  }
+
+  // Builds achievement progress using actual completion dates.
+  AchievementProgress _achievementProgress() {
+    final tracker = StreakTracker(_completionRecords);
+
+    final savedBadges = AchievementType.values
+        .where((type) => _progress.unlockedAchievementIds.contains(type.name))
+        .toSet();
+
+    final habitIds = [
+      for (final habit in _habits)
+        if (habit.id != null && habit.id!.isNotEmpty) habit.id!,
+    ];
+
+    return AchievementProgress(
+      totalCompletions: _progress.totalCompletions,
+      level: _xpEngine.level,
+      longestStreak: tracker.longestStreak,
+      hasPerfectWeek: tracker.hasPerfectWeek(
+        habitIds: habitIds,
+        today: DateTime.now(),
+      ),
+      previouslyUnlocked: savedBadges,
+    );
+  }
+
+  // Adds new badges without removing previously earned ones.
+  bool _rememberUnlockedAchievements() {
+    final unlocked = AchievementEngine.unlockedAchievements(
+      _achievementProgress(),
+    );
+
+    final previousCount = _progress.unlockedAchievementIds.length;
+
+    _progress.unlockedAchievementIds.addAll(
+      unlocked.map((achievement) => achievement.name),
+    );
+
+    return _progress.unlockedAchievementIds.length != previousCount;
   }
 
   @override
@@ -126,24 +184,17 @@ class _AppShellState extends State<AppShell> {
           onCompletionChanged: _onHomeCompletionChanged,
           onHabitTap: _openHabitDetails,
         );
+
       case 1:
         return ProgressScreen(
           progress: _progress,
           xpEngine: _xpEngine,
           records: _completionRecords,
         );
+
       case 2:
-        final achievements = AchievementProgress(
-          totalCompletions: _progress.totalCompletions,
-          level: _xpEngine.level,
-          longestStreak: _progress.longestStreak,
-          hasPerfectWeek:
-              _progress.habits.isNotEmpty &&
-              _progress.habits.every(
-                (habit) => habit.weeklyCompletions.every((day) => day),
-              ),
-        );
-        return AchievementsScreen(progress: achievements);
+        return AchievementsScreen(progress: _achievementProgress());
+
       case 3:
         return ProfileScreen(
           account: widget.account,
@@ -153,12 +204,16 @@ class _AppShellState extends State<AppShell> {
           textScaleFactor: _progress.textScaleFactor,
           onDarkModeChanged: widget.onDarkModeChanged,
           onDemoNotificationsChanged: (enabled) {
-            setState(() => _progress.notificationsEnabled = enabled);
+            setState(() {
+              _progress.notificationsEnabled = enabled;
+            });
+
             widget.onProgressChanged();
           },
           onTextScaleFactorChanged: widget.onTextScaleFactorChanged,
           onSignOut: _confirmSignOut,
         );
+
       default:
         return const SizedBox.shrink();
     }
@@ -166,8 +221,10 @@ class _AppShellState extends State<AppShell> {
 
   void _onHomeCompletionChanged(int index, bool isComplete) {
     if (index < 0 || index >= _habits.length) return;
+
     final before = _xpEngine.totalXp;
     _updateCompletion(index, isComplete);
+
     final change = _xpEngine.totalXp - before;
 
     if (change > 0) {
@@ -184,6 +241,7 @@ class _AppShellState extends State<AppShell> {
   Future<void> _openHabitDetails(Habit habit) async {
     final initialIndex = _habits.indexOf(habit);
     if (initialIndex < 0) return;
+
     final habitId = _habits[initialIndex].id;
     if (habitId == null) return;
 
@@ -196,13 +254,18 @@ class _AppShellState extends State<AppShell> {
           onCompletionChanged: (isComplete) {
             final index = _indexOfHabitId(habitId);
             if (index < 0) return habit;
+
             _updateCompletion(index, isComplete);
             return _habits[index];
           },
           onHabitUpdated: (updatedHabit) {
             final index = _indexOfHabitId(habitId);
             if (!mounted || index < 0) return;
-            setState(() => _habits[index] = updatedHabit);
+
+            setState(() {
+              _habits[index] = updatedHabit;
+            });
+
             widget.onProgressChanged();
           },
         ),
@@ -210,10 +273,14 @@ class _AppShellState extends State<AppShell> {
     );
 
     if (!mounted || deletedHabit == null) return;
+
     final deletedIndex = _indexOfHabitId(habitId);
     if (deletedIndex < 0) return;
 
-    setState(() => _progress.removeHabitAt(deletedIndex));
+    setState(() {
+      _progress.removeHabitAt(deletedIndex);
+    });
+
     widget.onProgressChanged();
     _showActionSnackBar('Quest deleted');
   }
@@ -223,11 +290,13 @@ class _AppShellState extends State<AppShell> {
       context: context,
       builder: (context) => const AddHabitDialog(),
     );
+
     if (!mounted || newHabit == null) return;
 
     setState(() {
       _progress.addHabit(newHabit.copyWith(id: _newHabitId(_habits.length)));
     });
+
     widget.onProgressChanged();
     _showActionSnackBar('Quest created successfully!');
   }
@@ -236,15 +305,19 @@ class _AppShellState extends State<AppShell> {
     if (index < 0 || index >= _habits.length || index >= _completed.length) {
       return;
     }
+
     if (_completed[index] == isComplete) return;
 
     final habit = _habits[index];
     final now = DateTime.now();
     final habitId = habit.id ?? 'habit-$index';
+
     final completionId = '$habitId-${now.year}-${now.month}-${now.day}';
+
     final reward = habit.xpReward > 0 ? habit.xpReward : _xpEngine.xpPerQuest;
 
     setState(() {
+      // Updates quest completion and XP.
       _progress.setCompletion(
         index,
         isComplete,
@@ -252,12 +325,18 @@ class _AppShellState extends State<AppShell> {
         xpEarned: reward,
         completionId: completionId,
       );
+
       if (isComplete) {
         _xpEngine.awardQuest(completionId, xp: reward);
       } else {
         _xpEngine.undoQuest(completionId);
       }
+
+      // Saves any achievements earned from this change.
+      _rememberUnlockedAchievements();
     });
+
+    // Saves XP, history, and badges to the account.
     widget.onProgressChanged();
   }
 
@@ -265,7 +344,8 @@ class _AppShellState extends State<AppShell> {
       _habits.indexWhere((habit) => habit.id == id);
 
   String _newHabitId(int index) =>
-      '${widget.account.username}-${DateTime.now().microsecondsSinceEpoch}-$index';
+      '${widget.account.username}-'
+      '${DateTime.now().microsecondsSinceEpoch}-$index';
 
   Future<void> _confirmSignOut() async {
     final shouldSignOut = await showDialog<bool>(
@@ -273,7 +353,8 @@ class _AppShellState extends State<AppShell> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out?'),
         content: Text(
-          'Your progress is saved to ${widget.account.displayName}\'s account.',
+          'Your progress is saved to '
+          '${widget.account.displayName}\'s account.',
         ),
         actions: [
           TextButton(
@@ -287,7 +368,10 @@ class _AppShellState extends State<AppShell> {
         ],
       ),
     );
-    if (shouldSignOut == true) widget.onSignOut();
+
+    if (shouldSignOut == true) {
+      widget.onSignOut();
+    }
   }
 
   Widget _buildDrawer(BuildContext context) {
@@ -337,7 +421,8 @@ class _AppShellState extends State<AppShell> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Level ${_xpEngine.level} · ${_xpEngine.totalXp} XP',
+                          'Level ${_xpEngine.level} · '
+                          '${_xpEngine.totalXp} XP',
                           style: textTheme.bodyMedium?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
@@ -363,7 +448,10 @@ class _AppShellState extends State<AppShell> {
                       leading: Icon(_tabs[index].icon),
                       title: Text(_tabs[index].title),
                       onTap: () {
-                        setState(() => _selectedIndex = index);
+                        setState(() {
+                          _selectedIndex = index;
+                        });
+
                         Navigator.pop(context);
                       },
                     ),
@@ -383,7 +471,9 @@ class _AppShellState extends State<AppShell> {
                 leading: const Icon(Icons.settings_outlined),
                 title: const Text('Settings'),
                 onTap: () {
-                  setState(() => _selectedIndex = 3);
+                  setState(() {
+                    _selectedIndex = 3;
+                  });
                   Navigator.pop(context);
                 },
               ),
@@ -410,6 +500,7 @@ class _AppShellState extends State<AppShell> {
 
   void _showActionSnackBar(String message) {
     final messenger = ScaffoldMessenger.of(context);
+
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
