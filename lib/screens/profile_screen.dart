@@ -10,10 +10,10 @@ class ProfileScreen extends StatelessWidget {
     required this.account,
     required this.progress,
     required this.isDarkMode,
-    required this.demoNotificationsEnabled,
+    required this.notificationsEnabled,
     required this.textScaleFactor,
     required this.onDarkModeChanged,
-    required this.onDemoNotificationsChanged,
+    required this.onNotificationsChanged,
     required this.onTextScaleFactorChanged,
     required this.onSignOut,
   });
@@ -22,10 +22,10 @@ class ProfileScreen extends StatelessWidget {
   final UserProgress progress;
   final VoidCallback onSignOut;
   final bool isDarkMode;
-  final bool demoNotificationsEnabled;
+  final bool notificationsEnabled;
   final double textScaleFactor;
   final ValueChanged<bool> onDarkModeChanged;
-  final ValueChanged<bool> onDemoNotificationsChanged;
+  final ValueChanged<bool> onNotificationsChanged;
   final ValueChanged<double> onTextScaleFactorChanged;
 
   @override
@@ -126,10 +126,10 @@ class ProfileScreen extends StatelessWidget {
                   secondary: const Icon(Icons.notifications_outlined),
                   title: const Text('Notifications'),
                   subtitle: const Text(
-                    'Demo setting only; notification scheduling is not connected.',
+                    'Get reminders at the times you set for each quest.',
                   ),
-                  value: demoNotificationsEnabled,
-                  onChanged: onDemoNotificationsChanged,
+                  value: notificationsEnabled,
+                  onChanged: onNotificationsChanged,
                 ),
                 const Divider(height: 1, indent: 56),
                 SwitchListTile(
