@@ -191,9 +191,7 @@ void main() {
         3,
       );
       expect(
-        find.text(
-          'Demo setting only; notification scheduling is not connected.',
-        ),
+        find.text('Get reminders at the times you set for each quest.'),
         findsOneWidget,
       );
       final notificationsTile = find.widgetWithText(
@@ -203,8 +201,17 @@ void main() {
       await tester.ensureVisible(notificationsTile);
       await tester.pumpAndSettle();
       await tester.tap(notificationsTile);
-      await tester.pumpAndSettle();
-      expect(tester.widget<SwitchListTile>(notificationsTile).value, isTrue);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      // There is no notification permission in the test environment, so the
+      // switch should stay off and explain why.
+      expect(tester.widget<SwitchListTile>(notificationsTile).value, isFalse);
+      expect(
+        find.text(
+          'Notifications are blocked. Allow them in your phone settings.',
+        ),
+        findsOneWidget,
+      );
 
       await tester.ensureVisible(find.text('Text size'));
       await tester.pumpAndSettle();
@@ -254,7 +261,7 @@ void main() {
               find.widgetWithText(SwitchListTile, 'Notifications'),
             )
             .value,
-        isTrue,
+        isFalse,
       );
 
       await tester.tap(find.byIcon(Icons.home_outlined));

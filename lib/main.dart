@@ -5,10 +5,21 @@ import 'models/user_progress.dart';
 import 'screens/app_shell.dart';
 import 'screens/auth_screen.dart';
 import 'services/auth_service.dart';
+import 'services/notification_service.dart';
 import 'services/user_data_service.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Set up notifications before the app starts. If this fails the app
+  // should still open, we just won't have reminders.
+  try {
+    await NotificationService.instance.init();
+  } catch (error) {
+    debugPrint('Notification setup failed: $error');
+  }
+
   runApp(const HabitQuestApp());
 }
 

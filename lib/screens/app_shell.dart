@@ -4,6 +4,7 @@ import '../models/habit.dart';
 import '../models/user_account.dart';
 import '../models/user_progress.dart';
 import '../services/achievement_engine.dart';
+import '../services/notification_service.dart';
 import '../services/progress_tracker.dart';
 import '../services/quote_service.dart';
 import '../services/streak_tracker.dart';
@@ -94,6 +95,9 @@ class _AppShellState extends State<AppShell> {
 
     // Restores existing badges and saves any newly earned ones.
     final badgesChanged = _rememberUnlockedAchievements();
+
+    // Make sure the reminders match the saved habits when the app opens.
+    _syncReminders();
 
     if (idsChanged || badgesChanged) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -200,16 +204,10 @@ class _AppShellState extends State<AppShell> {
           account: widget.account,
           progress: _progress,
           isDarkMode: _progress.isDarkMode,
-          demoNotificationsEnabled: _progress.notificationsEnabled,
+          notificationsEnabled: _progress.notificationsEnabled,
           textScaleFactor: _progress.textScaleFactor,
           onDarkModeChanged: widget.onDarkModeChanged,
-          onDemoNotificationsChanged: (enabled) {
-            setState(() {
-              _progress.notificationsEnabled = enabled;
-            });
-
-            widget.onProgressChanged();
-          },
+          onNotificationsChanged: _setNotificationsEnabled,
           onTextScaleFactorChanged: widget.onTextScaleFactorChanged,
           onSignOut: _confirmSignOut,
         );
@@ -217,6 +215,47 @@ class _AppShellState extends State<AppShell> {
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  // Re-schedules every reminder from the current habits.
+  // A failure here shouldn't break the screen, so we only log it.
+  Future<void> _syncReminders() async {
+    try {
+      await NotificationService.instance.syncHabitReminders(
+        _habits,
+        enabled: _progress.notificationsEnabled,
+      );
+    } catch (error) {
+      debugPrint('Could not update reminders: $error');
+    }
+  }
+
+  // Handles the Profile notifications switch. Turning it on asks for
+  // permission first, and the switch stays off if the user says no.
+  Future<void> _setNotificationsEnabled(bool enabled) async {
+    if (enabled) {
+      final allowed = await NotificationService.instance.requestPermission();
+      if (!mounted) return;
+
+      if (!allowed) {
+        _showActionSnackBar(
+          'Notifications are blocked. Allow them in your phone settings.',
+        );
+        return;
+      }
+    }
+
+    setState(() {
+      _progress.notificationsEnabled = enabled;
+    });
+
+    widget.onProgressChanged();
+    await _syncReminders();
+
+    if (!mounted) return;
+    _showActionSnackBar(
+      enabled ? 'Quest reminders turned on' : 'Quest reminders turned off',
+    );
   }
 
   void _onHomeCompletionChanged(int index, bool isComplete) {
@@ -267,6 +306,7 @@ class _AppShellState extends State<AppShell> {
             });
 
             widget.onProgressChanged();
+            _syncReminders();
           },
         ),
       ),
@@ -282,6 +322,7 @@ class _AppShellState extends State<AppShell> {
     });
 
     widget.onProgressChanged();
+    _syncReminders();
     _showActionSnackBar('Quest deleted');
   }
 
@@ -298,6 +339,7 @@ class _AppShellState extends State<AppShell> {
     });
 
     widget.onProgressChanged();
+    _syncReminders();
     _showActionSnackBar('Quest created successfully!');
   }
 
@@ -370,6 +412,11 @@ class _AppShellState extends State<AppShell> {
     );
 
     if (shouldSignOut == true) {
+      // Reminders belong to this account, so clear them before leaving.
+      await NotificationService.instance.syncHabitReminders(
+        const [],
+        enabled: false,
+      );
       widget.onSignOut();
     }
   }
