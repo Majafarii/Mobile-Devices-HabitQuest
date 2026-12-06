@@ -25,6 +25,7 @@ class ProgressScreen extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
 
+    // Reuse the same saved completion records for every progress summary.
     final tracker = ProgressTracker(records);
     final streakTracker = StreakTracker(records);
 

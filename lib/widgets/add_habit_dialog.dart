@@ -23,6 +23,7 @@ class _AddHabitDialogState extends State<AddHabitDialog> {
   @override
   void initState() {
     super.initState();
+    // Prefill the same form when editing; otherwise start with a new daily habit.
     final habit = widget.habitToEdit;
     _nameController = TextEditingController(text: habit?.name ?? '');
     _descriptionController = TextEditingController(
@@ -170,6 +171,7 @@ class _AddHabitDialogState extends State<AddHabitDialog> {
   void _validateForm() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    // Return the edited or new habit to the screen that opened this dialog.
     final originalHabit = widget.habitToEdit;
     Navigator.pop(
       context,

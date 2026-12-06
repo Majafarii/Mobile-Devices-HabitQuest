@@ -30,6 +30,7 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The parent owns these settings so they stay applied across app screens.
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
 

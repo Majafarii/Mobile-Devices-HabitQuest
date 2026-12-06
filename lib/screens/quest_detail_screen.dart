@@ -34,6 +34,7 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
   @override
   void initState() {
     super.initState();
+    // Keep editable details and today's completion together while this page is open.
     _habit = widget.habit;
     _isCompleted = widget.isCompleted;
   }
@@ -293,6 +294,7 @@ class _QuestDetailScreenState extends State<QuestDetailScreen> {
     if (!mounted) return;
     if (shouldDelete != true) return;
 
+    // Return the deleted habit so the parent can remove it from the list.
     Navigator.pop(context, _habit);
   }
 

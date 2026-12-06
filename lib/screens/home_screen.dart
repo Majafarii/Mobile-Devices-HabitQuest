@@ -25,6 +25,7 @@ class HomeScreen extends StatelessWidget {
   final XpEngine xpEngine;
   final QuoteService quoteService;
 
+  // The parent handles saving changes so progress stays consistent between tabs.
   final void Function(int index, bool isComplete) onCompletionChanged;
   final ValueChanged<Habit> onHabitTap;
 

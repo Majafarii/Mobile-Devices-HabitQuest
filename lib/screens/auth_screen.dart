@@ -35,6 +35,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
+    // Reuse the last username to make returning sign-in quicker.
     _usernameController.text = widget.authService.lastUsername ?? '';
   }
 
@@ -128,6 +129,7 @@ class _AuthScreenState extends State<AuthScreen> {
   List<Widget> _buildFields(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
+    // Sign-up adds the extra profile fields; sign-in only needs credentials.
     return [
       TextFormField(
         key: const Key('auth.username'),
@@ -273,6 +275,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _error = null;
     });
     try {
+      // Keep account rules and persistence in AuthService, not in the UI.
       final account = _isSignUp
           ? await widget.authService.signUp(
               username: _usernameController.text,

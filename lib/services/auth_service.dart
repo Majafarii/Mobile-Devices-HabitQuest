@@ -46,7 +46,7 @@ class AuthService {
     return _loadAccounts()[username];
   }
 
-  /// Hard-codes and auto-seeds the demo account into SharedPreferences.
+  /// Hard codes and auto seeds the demo account into SharedPreferences.
   Future<void> _ensureDemoAccount() async {
     final accounts = _loadAccounts();
     final existing = accounts[demoUsername];
